@@ -1,133 +1,245 @@
-# AWS VProfile Multi-Tier Application Deployment
+# AWS VProfile Multi-Tier Application Deployment, Auto Scaling & Monitoring
 
-A hands-on learning project documenting the deployment and troubleshooting of the VProfile Java web application on AWS.
+A hands-on AWS project documenting the deployment, monitoring, scaling and troubleshooting of the VProfile Java web application in a multi-tier cloud environment.
 
-> **Scope:** This repository contains deployment documentation, an architecture diagram and selected application screenshots. It intentionally does **not** contain application source code, WAR files, private keys, credentials, database dumps or AWS account configuration.
+> **Repository scope:** This repository contains project documentation, architecture material and selected screenshots. It does not contain the VProfile application source code, WAR/JAR build artefacts, private keys, credentials, database dumps or AWS account configuration.
 
-## Project overview
+---
 
-The application was deployed as a multi-tier environment using AWS EC2 instances and backend services. The Tomcat application tier ran on Ubuntu. MariaDB and RabbitMQ ran on separate Linux EC2 instances. An AWS load balancer provided the application entry point, and Amazon S3 was used as the location for the application WAR artifact.
+## Project Overview
 
-The project focused on understanding how the tiers communicate and on troubleshooting failures across compute, network, identity, storage, database, messaging and application layers.
+The objective of this project was to deploy a Java-based multi-tier application on AWS and gain practical experience with the infrastructure and operational capabilities used to run an application in the cloud.
+
+The application tier runs on Linux EC2 instances with Apache Tomcat. It communicates with separate backend services, including MariaDB and RabbitMQ. An AWS Application Load Balancer provides the application entry point. Amazon S3 is used as the location for the application deployment artefact.
+
+In addition to deploying the application, I explored EC2 Auto Scaling and Amazon CloudWatch to understand how an environment can respond to changing workload and infrastructure conditions. I tested scaling behaviour using the configured capacity settings and scaling policies, and configured CloudWatch alarms and notification alerts for selected EC2 metrics, including CPU utilisation and network activity.
+
+The project also included hands-on troubleshooting across AWS permissions, Linux services, backend connectivity and hostname resolution.
 
 ## Architecture
 
-![VProfile AWS architecture](docs/architecture.png)
+![AWS VProfile multi-tier architecture](docs/architecture.png)
 
 ### Main components
 
-| Component | Role |
+| Component | Purpose |
 |---|---|
 | Amazon EC2 | Compute instances for the application and backend tiers |
-| Application Load Balancer | Application entry point; forwards requests to the Tomcat tier |
-| Ubuntu + Apache Tomcat | Hosts the VProfile Java web application |
-| MariaDB | Relational database used by the application (`accounts`) |
-| RabbitMQ | Message broker using AMQP on TCP port `5672` |
-| Memcached | Caching tier shown in the supplied architecture |
-| Amazon S3 | Stores the application WAR artifact |
-| IAM role / instance profile | Provides AWS API permissions to an EC2 instance |
-| Security groups | Restrict traffic between the application and backend tiers |
-| Private DNS / `/etc/hosts` | Resolves backend hostnames such as `db01` and `rmq01` |
+| Application Load Balancer (ALB) | Provides the application entry point and forwards requests to the application tier |
+| EC2 Auto Scaling Group | Manages the application instance fleet within configured minimum, desired and maximum capacity |
+| Auto Scaling policies | Adjust capacity according to the configured scaling policy and metric conditions |
+| Amazon CloudWatch | Collects and displays metrics and evaluates configured alarms |
+| CloudWatch alarms and notifications | Notify when selected metric thresholds or alarm conditions are met |
+| Ubuntu and Apache Tomcat | Hosts and runs the VProfile Java web application |
+| MariaDB | Relational database used by the application; the application configuration references the `accounts` database |
+| RabbitMQ | Message broker used by the application over AMQP TCP port `5672` |
+| Amazon S3 | Stores the application WAR deployment artefact |
+| AWS IAM role / instance profile | Provides role-based AWS permissions to an EC2 instance |
+| Security groups | Control network access between the load balancer, application and backend tiers |
+| Private hostname resolution | Resolves backend service names such as `db01` and `rmq01` to private IP addresses |
 
-## What I implemented and validated
+> The architecture image may show additional services or design elements. This README describes the activities performed and tested during the lab; a component appearing in the diagram should not automatically be interpreted as a claim that every related production feature was fully configured.
 
-- Connected to Linux EC2 instances over SSH using a PEM key.
-- Inspected and configured security-group access for application and backend communication.
-- Used an EC2 IAM role and AWS CLI to inspect the active identity and troubleshoot S3 access.
-- Located the VProfile WAR artifact in S3.
+---
+
+## What I Implemented and Tested
+
+### 1. AWS infrastructure and application deployment
+
+- Provisioned and accessed Linux EC2 instances for the application and backend tiers.
+- Connected to Linux instances over SSH using an EC2 key pair.
+- Reviewed and configured security-group access for communication between the application and backend services.
+- Used an Application Load Balancer as the application entry point.
+- Retrieved the VProfile deployment artefact from Amazon S3.
 - Inspected the Tomcat deployment and application configuration.
-- Checked MariaDB service health, database schema and application user records.
+- Deployed and validated the application through the load balancer endpoint.
+
+### 2. IAM and Amazon S3
+
+- Used an EC2 IAM role / instance profile to provide AWS permissions to an instance.
+- Used the AWS CLI to inspect the active AWS identity with `aws sts get-caller-identity`.
+- Investigated S3 access issues while locating and retrieving the application artefact.
+- Reviewed the distinction between bucket-level listing permissions and object-level read permissions.
+
+The project uses IAM-based access rather than embedding long-lived AWS access keys in application files.
+
+### 3. EC2 Auto Scaling
+
+- Explored and configured an EC2 Auto Scaling Group for the application tier.
+- Worked with the Auto Scaling capacity settings: minimum, desired and maximum capacity.
+- Tested how the group launches or terminates EC2 instances as capacity changes under the configured scaling behaviour.
+- Experimented with workload and scaling conditions to observe how the number of application instances changes.
+- Reviewed how Auto Scaling works with the application tier and load-balancing architecture.
+
+Auto Scaling behaviour depends on the scaling policy, its associated metric or condition, cooldown or warm-up settings, health checks and configured capacity limits. The exact response is therefore determined by the policy configured for the group.
+
+### 4. Monitoring and notifications with Amazon CloudWatch
+
+- Explored EC2 monitoring metrics in CloudWatch.
+- Configured CloudWatch alarms and notification alerts for selected metric conditions.
+- Worked with CPU utilisation and network-related metrics as part of infrastructure monitoring.
+- Tested alarm behaviour by observing metric values and configured threshold conditions.
+- Used monitoring and notifications to understand how an operator can be alerted when infrastructure metrics require attention.
+
+CloudWatch alarms notify based on the metric, threshold, evaluation periods and actions configured for each alarm. A network metric alarm is not automatically proof of a network fault; it indicates that the selected metric crossed its configured condition.
+
+### 5. Backend integration and troubleshooting
+
+- Checked MariaDB service health, database availability, table structure and application user records.
 - Checked RabbitMQ service health, listening sockets, users and virtual hosts.
 - Tested connectivity from the Tomcat host to backend services using `nc`.
-- Diagnosed a RabbitMQ application error to hostname resolution: the application configuration used `rmq01`, while the application server did not resolve that name.
-- Added a private-IP mapping for `rmq01` on the Tomcat host and revalidated the application.
+- Inspected the application's JDBC and RabbitMQ configuration.
+- Diagnosed a RabbitMQ application error to hostname resolution: the application configuration used `rmq01`, but the Tomcat host did not initially resolve that hostname.
+- Added the RabbitMQ private-IP mapping on the Tomcat host and validated name resolution and connectivity.
 - Successfully accessed the deployed application through the load balancer endpoint.
 
-## Troubleshooting case study: RabbitMQ unavailable
+---
+
+## Troubleshooting Case Study: RabbitMQ Hostname Resolution
 
 ### Symptom
 
-The application displayed a RabbitMQ error even though the RabbitMQ server was running.
+The application displayed a RabbitMQ unavailable message even though the RabbitMQ service was running.
 
-### Diagnostic sequence
+### Investigation
 
-1. Checked the RabbitMQ service with `systemctl` and confirmed it was active.
-2. Checked the listening socket with `ss` and confirmed TCP port `5672` was listening.
+1. Checked the RabbitMQ service with `systemctl` and confirmed that it was active.
+2. Checked the listening socket with `ss` and confirmed that RabbitMQ was listening on TCP port `5672`.
 3. Tested connectivity from the Tomcat host to the RabbitMQ private IP using `nc`; the TCP connection succeeded.
-4. Inspected the application's `application.properties` and found that it referred to the broker by hostname `rmq01`.
+4. Inspected the application's `application.properties` and found that the broker was configured using the hostname `rmq01`.
 5. Checked hostname resolution on the Tomcat host and found that the required mapping was missing.
-6. Added the private-IP mapping to `/etc/hosts` and verified it with `getent hosts rmq01`.
-7. Retested connectivity using the hostname and validated the application.
 
-### Key lesson
+### Resolution
 
-A successful TCP test to an IP address does not prove that an application hostname resolves correctly. Troubleshooting should validate the service, listening port, network path, application configuration, name resolution and authentication separately.
+Added the RabbitMQ private-IP-to-hostname mapping to `/etc/hosts` on the Tomcat host. Verified the mapping with `getent hosts rmq01`, then tested connectivity using the hostname and revalidated the application.
 
-## Useful commands
+### Key takeaway
+
+A successful TCP test to an IP address does not prove that the hostname configured in an application resolves correctly. Troubleshooting should validate each layer separately: service health, listening port, network path, hostname resolution, application configuration and authentication.
+
+---
+
+## Useful Commands
+
+### Linux service health
 
 ```bash
-# Service health
 sudo systemctl status rabbitmq-server
 sudo systemctl status mariadb
+```
 
-# Listening sockets
+### Check listening ports
+
+```bash
 sudo ss -lntp | grep 5672
+```
 
-# Test backend TCP connectivity from the application host
+### Test backend TCP connectivity from the application host
+
+```bash
 nc -zv rmq01 5672
 nc -zv db01 3306
+```
 
-# Verify private hostname resolution
+### Verify hostname resolution
+
+```bash
 getent hosts rmq01
 getent hosts db01
+```
 
-# Inspect application properties (review output before sharing)
-grep -RiE 'rabbitmq|amqp|jdbc' \
-  /var/lib/tomcat10/webapps/ROOT/WEB-INF/classes/
+### Inspect application configuration
 
-# RabbitMQ diagnostics
+```bash
+grep -Ei 'jdbc|database|rabbitmq|amqp' \
+  /var/lib/tomcat10/webapps/ROOT/WEB-INF/classes/application.properties
+```
+
+Review command output before sharing it. Configuration files may contain secrets.
+
+### RabbitMQ diagnostics
+
+```bash
 sudo rabbitmqctl list_users
 sudo rabbitmqctl list_vhosts
 sudo rabbitmqctl list_permissions -p /
+```
 
-# Identify the AWS identity attached to an EC2 instance
+### Identify the AWS identity attached to an EC2 instance
+
+```bash
 aws sts get-caller-identity
+```
 
-# List objects in the project artifact bucket
+### List objects in an S3 bucket
+
+```bash
 aws s3 ls s3://<your-artifact-bucket>/
 ```
 
-## Repository contents
+### Inspect Auto Scaling Groups
 
-```text
-.
-├── README.md
-├── docs/
-│   ├── architecture.png
-│   └── VProfile_DevOps_Project_Guide.docx
-├── screenshots/
-│   └── application-login-page.png
-└── troubleshooting/
-    └── README.md
+```bash
+aws autoscaling describe-auto-scaling-groups
 ```
 
-## Security and publishing notes
+### Inspect CloudWatch alarms
 
-Before publishing or adding further screenshots, check that they do not expose:
+```bash
+aws cloudwatch describe-alarms
+```
 
-- PEM/private keys or SSH credentials
+---
+
+## Repository Structure
+
+```text
+aws-vprofile-multi-tier-deployment/
+├── README.md
+├── docs/
+│   └── architecture.png
+├── screenshots/
+│   └── application-login-page.png
+├── troubleshooting/
+│   └── README.md
+├── .gitignore
+└── LICENSE-NOTE.txt
+```
+
+The repository may be expanded with additional redacted screenshots and implementation notes as the project evolves.
+
+---
+
+## Security Considerations
+
+Before publishing documentation or screenshots, check that they do not expose:
+
+- PEM/private keys, SSH credentials or other private key material
 - AWS access keys, secret keys or session tokens
 - Database, RabbitMQ or application passwords
-- Sensitive account IDs, internal IPs, public IPs or hostnames
-- Personal email addresses or other personal information
+- Sensitive AWS account identifiers
 - Private application data, customer data or database records
+- Personal email addresses or other personal information
 
-The repository does not include a public S3 bucket policy or unrestricted IAM permissions. Prefer least-privilege IAM policies and private network access.
+Do not make an S3 artefact bucket public to work around an access issue. Prefer IAM roles, least-privilege permissions and private network access.
 
-## Limitations and honest project scope
+---
 
-This is a hands-on learning deployment, not a claim of a fully production-hardened platform. The architecture image includes elements such as Auto Scaling, Route 53, Memcached and DNS integration; only describe these as implemented if you personally configured and tested them. The repository documents the components and troubleshooting that were evidenced during the lab.
+## Project Scope and Further Improvements
 
-## Skills practised
+This is a hands-on learning deployment and experimentation project, not a claim of a fully production-hardened platform.
 
-AWS EC2 · IAM instance roles · S3 · Security Groups · Application Load Balancer · Linux · SSH · Apache Tomcat · MariaDB · RabbitMQ · TCP troubleshooting · DNS and `/etc/hosts` · AWS CLI · application deployment
+Potential next improvements include:
+
+- Provisioning the environment through Terraform.
+- Building a CI/CD pipeline for application build and deployment.
+- Storing application secrets in AWS Secrets Manager or Systems Manager Parameter Store.
+- Replacing manually maintained `/etc/hosts` entries with private DNS or service discovery.
+- Enabling HTTPS at the load balancer with a managed certificate.
+- Centralising application and system logs and creating operational dashboards.
+- Reviewing Auto Scaling policies, health checks, multi-AZ resilience and recovery procedures.
+- Documenting alarm thresholds, notification destinations and scaling test results.
+
+## Skills Practised
+
+AWS EC2 · Application Load Balancer · EC2 Auto Scaling · Amazon CloudWatch · CloudWatch Alarms and Notifications · IAM Roles · Amazon S3 · Security Groups · Linux · SSH · Apache Tomcat · MariaDB · RabbitMQ · TCP Connectivity Troubleshooting · DNS and `/etc/hosts` · AWS CLI · Multi-Tier Application Deployment
