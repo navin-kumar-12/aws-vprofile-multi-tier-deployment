@@ -104,7 +104,7 @@ aws s3 ls s3://<your-artifact-bucket>/
 ├── README.md
 ├── docs/
 │   ├── architecture.png
-│   └── VProfile_DevOps_Project_Interview_Guide.docx
+│   └── VProfile_DevOps_Project_Guide.docx
 ├── screenshots/
 │   └── application-login-page.png
 └── troubleshooting/
