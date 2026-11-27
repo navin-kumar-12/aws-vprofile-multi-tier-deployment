@@ -1,0 +1,1 @@
+This repository contains original deployment notes, diagrams and selected screenshots. The VProfile application itself and any third-party assets are not included. Only publish screenshots and diagrams you have permission to share.

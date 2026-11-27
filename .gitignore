@@ -1,0 +1,20 @@
+# Secrets and private keys
+*.pem
+*.key
+.env
+.env.*
+credentials
+.aws/
+
+# Application artifacts and data
+*.war
+*.jar
+*.sql
+*.dump
+*.bak
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
